@@ -54,6 +54,20 @@ foreach(header unistd endian getopt)
         file(WRITE "${path}" "${content}")
     endif()
 endforeach()
+
+# espeak-ng's Kyrgyz phoneme table gives five consonants an `ipa` line that
+# repeats the ASCII mnemonic (tS dZ S N X), so they come out as literal letters
+# instead of IPA. Uzbek imports ky/tS for "ch", so uz emitted `tS`; Piper's
+# phoneme map has no `S`, so "ch" reached training as a bare `t`. Without those
+# lines espeak-ng derives tʃ dʒ ʃ ŋ χ from the mnemonic, as it does for every
+# other language. Upstream fix: espeak-ng/espeak-ng#2727. Drop this once the
+# pinned commit includes it.
+set(path "${ESPEAKNG_SOURCE_DIR}/phsource/ph_kyrgyz")
+file(READ "${path}" content)
+foreach(mnemonic tS dZ S N X)
+    string(REPLACE "\n  ipa ${mnemonic}\n" "\n" content "${content}")
+endforeach()
+file(WRITE "${path}" "${content}")
 ]=])
 
 ExternalProject_Add(espeak_ng_external
@@ -92,7 +106,7 @@ include_directories(
 
 # espeak bridge
 add_library(espeakbridge MODULE
-    src/piper/espeakbridge.c
+    src/piper_tts/espeakbridge.c
 )
 
 add_dependencies(espeakbridge espeak_ng_external)
@@ -127,7 +141,7 @@ install(TARGETS espeakbridge
 
 # Copy espeak-ng-data
 set(DATA_SRC ${CMAKE_BINARY_DIR}/espeak_ng-install/share/espeak-ng-data)
-set(DATA_DST ${CMAKE_CURRENT_SOURCE_DIR}/src/piper/espeak-ng-data)
+set(DATA_DST ${CMAKE_CURRENT_SOURCE_DIR}/src/piper_tts/espeak-ng-data)
 
 add_custom_target(copy_espeak_ng_data ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${DATA_SRC} ${DATA_DST}
