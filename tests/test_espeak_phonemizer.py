@@ -3,13 +3,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-from piper.phonemize_espeak import ESPEAK_DATA_DIR, EspeakPhonemizer
+from piper_tts.phonemize_espeak import ESPEAK_DATA_DIR, EspeakPhonemizer
 
 from . import EN_US_VOWEL_CLUSTERS
 
 _INITIALIZE_SCRIPT = """
 import sys
-from piper.phonemize_espeak import EspeakPhonemizer
+from piper_tts.phonemize_espeak import EspeakPhonemizer
 EspeakPhonemizer(sys.argv[1])
 """
 
@@ -126,3 +126,17 @@ def test_long_espeak_data_dir(tmp_path: Path) -> None:
     )
     assert result.returncode != 0
     assert str(data_dir) in result.stderr
+
+
+def test_kyrgyz_ipa_placeholders_patched() -> None:
+    """ph_kyrgyz writes tS dZ S N X as ASCII; CMakeLists.txt patches them out.
+
+    Uzbek imports ky/tS for "ch", so without the patch "choy" phonemizes to
+    t S ˈ ɑ j and the `S` (not in the phoneme id map) is dropped in training.
+    """
+    phonemizer = EspeakPhonemizer()
+    assert phonemizer.phonemize("uz", "choy") == [["t", "ʃ", "ˈ", "ɑ", "j"]]
+
+    (kyrgyz,) = phonemizer.phonemize("ky", "чай жол шаар аң хат")
+    assert not {"S", "Z", "N", "X"} & set(kyrgyz)
+    assert {"ʃ", "ʒ", "ŋ", "χ"} <= set(kyrgyz)
