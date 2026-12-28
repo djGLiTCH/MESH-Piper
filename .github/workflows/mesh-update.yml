@@ -1,13 +1,17 @@
-# Each Monday, and whenever started by hand, looks for a newer Piper to build. By default that is Piper's latest
-# release; started by hand with "main", it is Piper's main, for a fix MESH needs before Piper releases it. Where that
-# commit is not already in the commit in .github/PIPER_COMMIT, merges it into the piper-update branch with
-# PIPER_COMMIT moved on, builds and tests every platform there, and opens a pull request into mesh naming the release
-# it will make. Merging that pull request builds again and publishes the release (mesh-build.yml).
+# Each Monday, after each Piper built, and whenever started by hand, looks for a newer Piper to build. By default that is
+# the oldest of Piper's releases not built yet (mesh-next.sh), so none is passed over; started by hand with "main", it is
+# Piper's main, for a fix MESH needs before Piper releases it. Merges that commit into the piper-update branch with
+# .github/PIPER_COMMIT moved on, builds and tests every platform there, and opens a pull request into mesh that tells
+# this repository's owner which release it will make. Merging that pull request builds again and publishes the release
+# (mesh-build.yml), and starts this again for the next one.
 name: Follow Piper's releases
 
 on:
   schedule:
     - cron: "0 6 * * 1"
+  push:
+    branches: [mesh]
+    paths: [".github/PIPER_COMMIT"]
   workflow_dispatch:
     inputs:
       follow:
@@ -44,15 +48,23 @@ jobs:
             git fetch -q --no-tags upstream main
             new="$(git rev-parse upstream/main)"
             what="Piper's main"
+            missed=()
           else
-            # Piper's latest release that is not a pre-release, its tag fetched apart from this repository's own tags.
-            release="$(gh release view --repo OHF-Voice/piper1-gpl --json tagName --jq .tagName)"
-            git fetch -q --no-tags upstream "refs/tags/$release:refs/piper-tags/$release"
-            new="$(git rev-parse "refs/piper-tags/$release^{commit}")"
-            what="Piper's release $release"
+            # Piper's releases that are not pre-releases, their tags fetched apart from this repository's own.
+            git fetch -q --no-tags upstream "refs/tags/v*:refs/piper-tags/v*"
+            gh release list --repo OHF-Voice/piper1-gpl --exclude-pre-releases --exclude-drafts --limit 100 \
+              --json tagName --jq '.[].tagName' > releases.txt
+            bash .github/mesh-next.sh < releases.txt > missed.txt
+            mapfile -t missed < missed.txt
+            rm releases.txt missed.txt
+            if [ ${#missed[@]} -eq 0 ]; then
+              echo "Every release of Piper's is in the Piper this repository builds (${old:0:7}), so there is nothing to build."
+              exit 0
+            fi
+            new="$(git rev-parse "refs/piper-tags/${missed[0]}^{commit}")"
+            what="Piper's release ${missed[0]}"
           fi
-          # A commit already in the one built, such as a release older than the main this repository follows, needs
-          # nothing.
+          # A main already in the commit built needs nothing.
           if git merge-base --is-ancestor "$new" "$old"; then
             echo "$what (${new:0:7}) is already in the Piper this repository builds (${old:0:7}), so there is nothing to build."
             exit 0
@@ -72,15 +84,27 @@ jobs:
           git reset -q HEAD -- .github/workflows
           git checkout -q HEAD -- .github/workflows
           git clean -fdq -- .github/workflows
+          # Two of Piper's releases that went separate ways can merge into code that is neither.
+          if ! git diff --quiet "$new" -- . ":!.github"; then
+            echo "$what merges into something other than Piper's own code. Merge it by hand." >&2
+            exit 1
+          fi
           printf '%s\n' "$new" > .github/PIPER_COMMIT
           git add .github/PIPER_COMMIT
           git commit -q -m "Build $what at ${new:0:7}, on $(date -u +%Y-%m-%d)"
           tag="$(bash .github/mesh-version.sh)"
           git push -q -f origin piper-update
           {
-            echo "$what is at \`${new:0:7}\`, past the \`${old:0:7}\` this repository builds. Merging this builds all"
+            echo "@$GITHUB_REPOSITORY_OWNER, $what is ready for you to merge."
+            echo
+            echo "It is at \`${new:0:7}\`, past the \`${old:0:7}\` this repository builds. Merging this builds all"
             echo "five platforms again and publishes the release **$tag**."
             echo
+            if [ ${#missed[@]} -gt 1 ]; then
+              later="$(printf ', %s' "${missed[@]:1}")"
+              echo "Piper has also released ${later:2}. Each gets its own pull request once the one before it is merged."
+              echo
+            fi
             echo "Merge it with **Create a merge commit**, so Piper's history stays whole."
             echo
             if git diff --quiet "$old" "$new" -- libpiper; then

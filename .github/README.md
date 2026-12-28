@@ -6,8 +6,9 @@ labels aloud with Piper's voices, and it downloads one of these builds only when
 
 This repository is a fork of Piper. Its `mesh` branch is Piper's code, unchanged, with this folder's files added:
 this page, `THIRD-PARTY.md`, `PIPER_COMMIT`, the workflow that makes the builds (`workflows/mesh-build.yml`) and the
-one that follows Piper's main (`workflows/mesh-update.yml`), with `mesh-version.sh`, which gives a release's
-version. Piper's own README is `README.md` at the top of the branch.
+one that follows Piper's releases (`workflows/mesh-update.yml`), with `mesh-next.sh`, which finds the releases not
+built yet, and `mesh-version.sh`, which gives a release's version. Piper's own README is `README.md` at the top of the
+branch.
 
 These are builds of Piper's own command-line program, `piper_exe` from Piper's `libpiper`. Piper itself publishes no
 builds of that program, only its Python package.
@@ -64,10 +65,14 @@ is published as a pre-release. The program itself says Piper's own version when 
 
 ## Moving to a newer Piper
 
-Each Monday the workflow `workflows/mesh-update.yml` looks at Piper's main. Where it has moved, it merges it into the
-branch `piper-update`, moves `PIPER_COMMIT` on, builds and tests every platform there, and opens a pull request into
-`mesh` that names the release it will make. Merging that pull request with a merge commit builds every platform
-again and publishes the release, with its version as above. It can also be started by hand from the Actions tab.
+Each Monday the workflow `workflows/mesh-update.yml` looks at Piper's releases and takes the oldest one not built yet.
+It merges that release into the branch `piper-update`, moves `PIPER_COMMIT` on, builds and tests every platform there,
+and opens a pull request into `mesh`. The pull request tells the repository's owner which release it will make. Merging
+it with a merge commit builds every platform again and publishes the release, with its version as above. The workflow
+then looks for the next release, so each of Piper's releases from v1.9.0 on has a build here. A fix to an older Piper
+than the one built is left out.
+
+You can also start it by hand from the Actions tab, and pick `main` there to build a fix that Piper hasn't released yet.
 
 `PIPER_COMMIT` names the Piper commit the branch builds, and each archive's `SOURCE.md` names it too.
 
