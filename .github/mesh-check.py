@@ -1,4 +1,4 @@
-"""Checks that an unpacked MESH-Piper archive still works the way MESH runs it.
+"""Checks that an unpacked MESHpiper archive still works the way MESH runs it.
 
 usage: python mesh-check.py <unpacked folder> <voice .onnx, its .onnx.json beside it>
        python mesh-check.py --contract     prints the contract number alone

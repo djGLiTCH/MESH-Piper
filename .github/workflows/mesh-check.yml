@@ -1,4 +1,4 @@
-# Checks a published MESH-Piper release the way MESH runs it, on every platform, with .github/mesh-check.py. Started
+# Checks a published MESHpiper release the way MESH runs it, on every platform, with .github/mesh-check.py. Started
 # by hand with the release's tag, before MESH pins it. Every build in mesh-build.yml runs the same check on the
 # archive it makes.
 name: Check a release with MESH
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: "The MESH-Piper release to check, such as v1.8.1-rc2"
+        description: "The MESHpiper release to check, such as v1.8.1-rc2"
         required: true
 
 permissions:

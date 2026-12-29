@@ -1,4 +1,4 @@
-# MESH-Piper
+# MESHpiper
 
 Builds of [Piper](https://github.com/OHF-Voice/piper1-gpl), the local text-to-speech program from the Open Home
 Foundation, for Windows, macOS and Linux. [MESH](https://github.com/djGLiTCH/MESH) reads your arcade panel's control
@@ -19,7 +19,7 @@ hands it text on its input, and the program writes sound files.
 ## What each build holds
 
 Each release has one archive per platform: Windows x64, macOS on Apple silicon and on Intel, and Linux x64 and arm64.
-Each holds:
+Their names all begin with `MESH-Piper-`, and MESH asks for them by those names. Each holds:
 
 - `piper_exe` (`piper_exe.exe` on Windows), Piper's command-line program
 - the libraries it runs with: Piper's `libpiper`, espeak-ng, and ONNX Runtime
@@ -61,7 +61,7 @@ the voices retrained since October 2026.
 A release takes the version of the Piper it builds. Where that Piper is a release of Piper's own, the tag is its
 version. Where it is newer, as Piper's main often is, the tag is one patch step past Piper's last version with `-rc`
 and a number, as `v1.8.1-rc1` follows 1.8.0, until Piper's own next release gives the version. A release candidate
-is published as a pre-release. The program itself says Piper's own version when asked.
+is published as a pre-release. The program itself gives Piper's own version when asked.
 
 ## Moving to a newer Piper
 

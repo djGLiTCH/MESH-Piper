@@ -2,7 +2,7 @@
 # each platform, then tests the packaged program by reading lines aloud to files with a voice from Piper's list.
 # A tag starting with v, or a push to mesh that moves .github/PIPER_COMMIT on, publishes the archives as a release,
 # with their SHA-256 sums.
-name: Build MESH-Piper
+name: Build MESHpiper
 
 on:
   push:
