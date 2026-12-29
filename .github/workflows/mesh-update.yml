@@ -97,8 +97,8 @@ jobs:
           {
             echo "@$GITHUB_REPOSITORY_OWNER, $what is ready for you to merge."
             echo
-            echo "It is at \`${new:0:7}\`, past the \`${old:0:7}\` this repository builds. Merging this builds all"
-            echo "five platforms again and publishes the release **$tag**."
+            echo "It is at \`${new:0:7}\`, past the \`${old:0:7}\` this repository builds. Merging this builds every"
+            echo "platform again and publishes the release **$tag**."
             echo
             if [ ${#missed[@]} -gt 1 ]; then
               later="$(printf ', %s' "${missed[@]:1}")"

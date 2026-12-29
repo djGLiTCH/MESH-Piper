@@ -7,8 +7,10 @@ labels aloud with Piper's voices, and it downloads one of these builds only when
 This repository is a fork of Piper. Its `mesh` branch is Piper's code, unchanged, with this folder's files added:
 this page, `THIRD-PARTY.md`, `PIPER_COMMIT`, the workflow that makes the builds (`workflows/mesh-build.yml`) and the
 one that follows Piper's releases (`workflows/mesh-update.yml`), with `mesh-next.sh`, which finds the releases not
-built yet, and `mesh-version.sh`, which gives a release's version. Piper's own README is `README.md` at the top of the
-branch.
+built yet, and `mesh-version.sh`, which gives a release's version. `mesh-build.sh` builds one platform.
+`mesh-onnxruntime.sh` fetches ONNX Runtime and `mesh-onnxruntime-arm.sh` builds it, for the platforms Piper's own build
+has none for. `mesh-glibc.py` checks which Linux systems a build runs on, and `mesh-qemu.sh` lets GitHub's computers run
+the 32-bit Arm one. Piper's own README is `README.md` at the top of the branch.
 
 These are builds of Piper's own command-line program, `piper_exe` from Piper's `libpiper`. Piper itself publishes no
 builds of that program, only its Python package.
@@ -18,8 +20,28 @@ hands it text on its input, and the program writes sound files.
 
 ## What each build holds
 
-Each release has one archive per platform: Windows x64, macOS on Apple silicon and on Intel, and Linux x64 and arm64.
-Their names all begin with `MESH-Piper-`, and MESH asks for them by those names. Each holds:
+Each release has one archive for each of these platforms, and goes out only when every one of them is built and passes
+its checks. MESH asks for a build by its name here, so the names never change.
+
+| Archive | Runs on |
+|---|---|
+| `MESH-Piper-windows-x64.zip` | 64-bit Windows |
+| `MESH-Piper-windows-x86.zip` | 32-bit Windows |
+| `MESH-Piper-windows-arm64.zip` | Windows on Arm |
+| `MESH-Piper-macos-arm64.tar.gz` | macOS on Apple silicon |
+| `MESH-Piper-macos-x64.tar.gz` | macOS on Intel |
+| `MESH-Piper-linux-x64.tar.gz` | 64-bit Linux |
+| `MESH-Piper-linux-arm64.tar.gz` | 64-bit Linux on Arm |
+| `MESH-Piper-linux-arm.tar.gz` | 32-bit Linux on Arm |
+
+The Linux builds need glibc 2.35 or later, and a libstdc++ with GLIBCXX 3.4.30 or later. Ubuntu has both from 22.04 on,
+and Debian from 12 on. The one for 32-bit Arm also needs an ARMv7 processor with NEON, or a later one. A Raspberry Pi 2
+or later has it, and a Raspberry Pi 1, Zero or Zero W does not.
+
+Releases before v1.9.3 have no build for 32-bit Windows, Windows on Arm or 32-bit Linux on Arm, and their Linux builds
+need a newer glibc.
+
+Each archive holds:
 
 - `piper_exe` (`piper_exe.exe` on Windows), Piper's command-line program
 - the libraries it runs with: Piper's `libpiper`, espeak-ng, and ONNX Runtime
@@ -51,7 +73,10 @@ Anyway beside its name.
 ## Source
 
 The `mesh` branch at a release's tag is the complete source of that release's builds. The workflow also fetches
-espeak-ng, ONNX Runtime and Open JTalk as Piper's own build does, at the versions Piper's build names.
+espeak-ng, ONNX Runtime and Open JTalk as Piper's own build does, at the versions Piper's build names. For 32-bit
+Windows and Windows on Arm it takes ONNX Runtime from the same Microsoft package. Microsoft publishes none for 32-bit
+Linux on Arm, so the workflow builds it from Microsoft's source with `mesh-onnxruntime-arm.sh`, at the version and commit
+that script names.
 
 Release v1.8.1-rc1 builds Piper at commit `46c3c71`, on Piper's main branch after its 1.8.0 release, which reads
 the voices retrained since October 2026.
@@ -94,5 +119,14 @@ the archives and their sums as that tag's release.
 
 ## Building it yourself
 
-The workflow's steps run on any machine with CMake and a C++ compiler. On Windows, clang-cl (from LLVM) also builds
-it, once two clang errors in espeak-ng's own command-line tool, which Piper does not use, are made warnings.
+`bash .github/mesh-build.sh windows-x64`, run at the top of the branch, builds that platform into `libpiper/install`.
+
+- On Windows, run it in Git Bash. It needs CMake and Visual Studio's C++ tools, and `windows-arm64` needs a Windows on
+  Arm computer.
+- On macOS, it needs CMake and a C++ compiler.
+- For Linux, run it as root in an Ubuntu 22.04 container, where it installs what it needs. `linux-arm64` needs a 64-bit
+  Arm computer, and the other two need a 64-bit PC. `linux-arm` also needs QEMU set up on the PC, as `mesh-qemu.sh`
+  does it.
+
+With CMake run by hand on Windows, clang-cl (from LLVM) builds Piper too, once two clang errors in espeak-ng's own
+command-line tool, which Piper does not use, are made warnings.

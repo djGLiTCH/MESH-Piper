@@ -21,16 +21,21 @@ jobs:
   build:
     name: Build for ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: ${{ matrix.minutes || 20 }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: windows-x64, os: windows-2025-vs2026, archive: zip }
+          - { name: windows-x64, os: windows-2025, archive: zip }
+          - { name: windows-x86, os: windows-2025, archive: zip }
+          - { name: windows-arm64, os: windows-11-arm, archive: zip }
           - { name: macos-arm64, os: macos-26, archive: tar.gz }
           - { name: macos-x64, os: macos-15-intel, archive: tar.gz }
           - { name: linux-x64, os: ubuntu-24.04, archive: tar.gz }
           - { name: linux-arm64, os: ubuntu-24.04-arm, archive: tar.gz }
+          # ONNX Runtime is built from its source here, which takes most of the time. A cache would rarely save it, as
+          # GitHub drops one a week after its last use and mesh can't read one that piper-update made.
+          - { name: linux-arm, os: ubuntu-24.04, archive: tar.gz, minutes: 120 }
     defaults:
       run:
         shell: bash
@@ -39,18 +44,19 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Fetch what runs 32-bit Arm programs
+        if: matrix.name == 'linux-arm'
+        run: bash .github/mesh-qemu.sh
+
       - name: Build
-        working-directory: libpiper
         run: |
-          # On Linux and macOS the installed program finds its libraries in the lib folder beside its own.
-          rpath=()
-          case "${{ runner.os }}" in
-            Linux) rpath=('-DCMAKE_INSTALL_RPATH=$ORIGIN/../lib;$ORIGIN') ;;
-            macOS) rpath=('-DCMAKE_INSTALL_RPATH=@loader_path/../lib;@loader_path') ;;
-          esac
-          cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/install" "${rpath[@]}"
-          cmake --build build --config Release --parallel
-          cmake --install build --config Release
+          # Linux is built in the oldest system it has to run on (mesh-build.sh).
+          if [ "${{ runner.os }}" = Linux ]; then
+            docker run --rm -v "$PWD:/piper" -w /piper -e QEMU_CPU -e MESH_OWNER="$(id -u):$(id -g)" ubuntu:22.04 \
+              bash .github/mesh-build.sh "${{ matrix.name }}"
+          else
+            bash .github/mesh-build.sh "${{ matrix.name }}"
+          fi
 
       - name: Package
         run: |
@@ -70,7 +76,8 @@ jobs:
           # On Windows the Visual C++ runtime's files go beside the program, so a PC without it needs nothing more.
           if [ "${{ runner.os }}" = Windows ]; then
             vs="$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -property installationPath | tr -d '\r')"
-            crts=("$(cygpath -u "$vs")"/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT)
+            cpu="${{ matrix.name }}"
+            crts=("$(cygpath -u "$vs")"/VC/Redist/MSVC/*/"${cpu#windows-}"/Microsoft.VC*.CRT)
             test ${#crts[@]} -gt 0 || { echo "no Visual C++ runtime under $vs"; exit 1; }
             crt="$(printf '%s\n' "${crts[@]}" | sort | tail -1)"
             exe="$(find "$out" -type f -name piper_exe.exe | head -1)"
@@ -91,7 +98,13 @@ jobs:
             echo
             echo "Piper: https://github.com/OHF-Voice/piper1-gpl at commit $piper, unchanged."
             echo "Built from https://github.com/${{ github.repository }} at commit ${{ github.sha }}, with .github/workflows/mesh-build.yml."
-            echo "espeak-ng, ONNX Runtime and Open JTalk at the versions Piper's libpiper/CMakeLists.txt names at that commit."
+            if [ "${{ matrix.name }}" = linux-arm ]; then
+              echo "espeak-ng and Open JTalk at the versions Piper's libpiper/CMakeLists.txt names at that commit."
+              ort="${orts[0]%/}"
+              echo "ONNX Runtime v${ort##*-}: https://github.com/microsoft/onnxruntime at commit $(sed -n 's/^commit=//p' .github/mesh-onnxruntime-arm.sh), built by .github/mesh-onnxruntime-arm.sh."
+            else
+              echo "espeak-ng, ONNX Runtime and Open JTalk at the versions Piper's libpiper/CMakeLists.txt names at that commit."
+            fi
           } > "$out/SOURCE.md"
           if [ "${{ matrix.archive }}" = zip ]; then 7z a -tzip "$out.zip" "$out" > /dev/null; else tar -czf "$out.tar.gz" "$out"; fi
 
@@ -111,6 +124,15 @@ jobs:
             | "$exe" --model alba.onnx --json-input
           test -s line1.wav && test -s line2.wav
 
+      - name: Check which Linux systems it runs on
+        if: runner.os == 'Linux'
+        run: |
+          python3 .github/mesh-glibc.py unpacked
+          # It also starts in a container of that system with nothing added, so it needs no library a user may lack.
+          case "${{ matrix.name }}" in linux-arm) platform=linux/arm/v7 ;; linux-arm64) platform=linux/arm64 ;; *) platform=linux/amd64 ;; esac
+          exe="$(find unpacked -type f -name piper_exe | head -1)"
+          docker run --rm --platform "$platform" -e QEMU_CPU -v "$PWD/unpacked:/unpacked:ro" ubuntu:22.04 "/$exe" --version
+
       # MESH's side of the contract (.github/mesh-check.py): a build that fails here needs a change in MESH before
       # MESH can pin it, which a pull request from Follow Piper's releases shows as a failed check.
       - name: Check it the way MESH runs it
@@ -126,7 +148,7 @@ jobs:
           retention-days: 1
 
   # The release a push makes: the tag pushed, or, for a push to mesh that moved .github/PIPER_COMMIT on (a merged
-  # pull request from Follow Piper's main), the tag mesh-version.sh gives. None for any other push.
+  # pull request from Follow Piper's releases), the tag mesh-version.sh gives. None for any other push.
   version:
     name: Find the release
     if: github.event_name == 'push'

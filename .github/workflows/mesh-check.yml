@@ -21,11 +21,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: windows-x64, os: windows-2025-vs2026, archive: zip }
+          - { name: windows-x64, os: windows-2025, archive: zip }
+          - { name: windows-x86, os: windows-2025, archive: zip, added: v1.9.3 }
+          - { name: windows-arm64, os: windows-11-arm, archive: zip, added: v1.9.3 }
           - { name: macos-arm64, os: macos-26, archive: tar.gz }
           - { name: macos-x64, os: macos-15-intel, archive: tar.gz }
           - { name: linux-x64, os: ubuntu-24.04, archive: tar.gz }
           - { name: linux-arm64, os: ubuntu-24.04-arm, archive: tar.gz }
+          - { name: linux-arm, os: ubuntu-24.04, archive: tar.gz, added: v1.9.3 }
     defaults:
       run:
         shell: bash
@@ -35,15 +38,29 @@ jobs:
           ref: mesh
           sparse-checkout: .github
 
+      # A release from before a platform was added has no build for it, and the later steps then have nothing to check.
       - name: Fetch the release's archive and a voice
+        id: fetch
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE: ${{ inputs.release }}
         run: |
-          gh release download "$RELEASE" --repo "${{ github.repository }}" --pattern "MESH-Piper-${{ matrix.name }}.${{ matrix.archive }}"
+          archive="MESH-Piper-${{ matrix.name }}.${{ matrix.archive }}"
+          added="${{ matrix.added }}"
+          if [ -n "$added" ] && [ "$RELEASE" != "$added" ] && [ "$(printf '%s\n' "$RELEASE" "$added" | sort -V | head -1)" = "$RELEASE" ]; then
+            echo "::notice::$RELEASE is from before ${{ matrix.name }} was added, so there is nothing to check."
+            exit 0
+          fi
+          gh release download "$RELEASE" --repo "${{ github.repository }}" --pattern "$archive"
           mkdir unpacked
-          if [ "${{ matrix.archive }}" = zip ]; then 7z x -ounpacked "MESH-Piper-${{ matrix.name }}.zip" > /dev/null; else tar -xzf "MESH-Piper-${{ matrix.name }}.tar.gz" -C unpacked; fi
+          if [ "${{ matrix.archive }}" = zip ]; then 7z x -ounpacked "$archive" > /dev/null; else tar -xzf "$archive" -C unpacked; fi
           bash .github/mesh-voice.sh
+          echo "here=true" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch what runs 32-bit Arm programs
+        if: steps.fetch.outputs.here && matrix.name == 'linux-arm'
+        run: bash .github/mesh-qemu.sh
 
       - name: Check it the way MESH runs it
+        if: steps.fetch.outputs.here
         run: python .github/mesh-check.py unpacked voice/en_GB-alba-medium.onnx
