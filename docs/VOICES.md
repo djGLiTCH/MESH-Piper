@@ -59,16 +59,19 @@ Supported languages:
 * Slovenščina, Slovenia (Slovenian, sl_SI)
 * shqip, Albania (Albanian, sq_AL)
 * srpski, Serbia (Serbian, sr_RS)
+* Sesotho, South Africa (Sesotho, st_ZA)
 * Svenska, Sweden (Swedish, sv_SE)
 * Kiswahili, Democratic Republic of the Congo (Swahili, sw_CD)
 * தமிழ், India (Tamil, ta_IN)
 * తెలుగు, India (Telugu, te_IN)
 * ไทย, Thailand (Thai, th_TH)
+* Setswana, South Africa (Tswana, tn_ZA)
 * Türkçe, Turkey (Turkish, tr_TR)
+* Татарча, Russia (Tatar, tt_RU)
 * украї́нська мо́ва, Ukraine (Ukrainian, uk_UA)
 * <span dir="rtl">اردو</span>, Pakistan (Urdu, ur_PK)
-* Oʻzbekcha, Uzbekistan (Uzbek, uz_UZ)
 * Tiếng Việt, Vietnam (Vietnamese, vi_VN)
+* isiXhosa, South Africa (Xhosa, xh_ZA)
 * 简体中文, China (Chinese, zh_CN)
 
 ## Models
@@ -81,4 +84,4 @@ You will need two files per voice:
 
 The `MODEL_CARD` file for each voice contains important licensing information. Piper is intended for personal use and text to speech research only; we do not impose any additional restrictions on voice models. Some voices may have restrictive licenses, however, so please review them carefully!
 
-Some older voices have a smaller phoneme set (`num_symbols` is 130 in the config file) and skip any phoneme they don't know with a `Missing phoneme from id map` warning. These voices don't have the nasal vowel mark (U+0303), so words like "bon", "não" or "चाँद" lose their nasal vowel: `fr_FR-gilles-low`, `fr_FR-mls_1840-low`, `fr_FR-siwis-low`, `ne_NP-google-x_low`, `pl_PL-mls_6892-low`, and `pt_BR-edresson-low`. The other French, Nepali, Polish, and Portuguese voices have it. Only a retrained voice can fix this.
+Some older voices have a smaller phoneme set (`num_symbols` is 130 in the config file) and skip any phoneme they don't know with a `Missing phoneme from id map` warning. These voices don't have the nasal vowel mark (U+0303), so words like "bon" or "चाँद" lose their nasal vowel: `fr_FR-siwis-low` and `ne_NP-google-x_low`. The other French and Nepali voices have it. Only a retrained voice can fix this.
